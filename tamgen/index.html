@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TAMGen: Time-Aware Motion Generation for Goal-Conditioned Humanoid Control</title>
+<meta name="description" content="TAMGen (ICLR 2027) generates humanoid whole-body motion for the time available: the same goal with a different time budget gives a different motion, not just a different speed.">
+<meta property="og:title" content="TAMGen: Time-Aware Motion Generation for Goal-Conditioned Humanoid Control">
+<meta property="og:description" content="Same goal, different time, different motion. ICLR 2027.">
+
+
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1b20'/%3E%3Cpath d='M7 10h7M7 16h11M7 22h18' stroke='%235cc9b5' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+
+@font-face{font-family:Inter;src:url(assets/fonts/inter-latin.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+:root{
+  --bg:#f8f8f7;--fg:#1a1c1e;--muted:#5d6266;--line:#dcdedf;--card:#fff;
+  --short:#17786c;--mid:#6152b5;--long:#b94a31;
+
+  --mint:#e4f1ec;--sand:#f3eee4;--sky:#e6edf4;--plum:#efe8f3;
+  --display:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--body:var(--display);--mono:ui-monospace,Menlo,Consolas,monospace;
+  --r:10px}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141516;--fg:#ececeb;--muted:#a3a6a8;--line:#333537;--card:#1c1d1f;
+  --short:#5cc9b5;--mid:#ab9ef0;--long:#f0937a;
+
+  --mint:#132620;--sand:#221f19;--sky:#14202b;--plum:#1f1a26;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1rem/1.7 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,figure,dl,dd{margin:0}
+h1,h2,h3,h4{font-family:var(--display);text-wrap:balance;line-height:1.15;letter-spacing:-.02em}
+p{text-wrap:pretty}
+a{color:var(--short)}
+:focus-visible{outline:3px solid var(--mid);outline-offset:3px}
+img,video{display:block;max-width:100%;height:auto}
+button{font:inherit;color:inherit}
+.wrap{width:min(1160px,100% - 40px);margin-inline:auto}
+
+
+
+.hero{background:var(--card);border-bottom:1px solid var(--line)}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:20px}
+.brand img{width:clamp(170px,17vw,240px)}
+.topnav{display:flex;gap:clamp(14px,2vw,28px);font-size:.93rem;font-weight:500}
+.topnav a{color:var(--fg);text-decoration:none;opacity:.75;padding-block:8px}
+.topnav a:hover{opacity:1;color:var(--short)}
+.hero-copy{text-align:center;display:grid;justify-items:center;padding-block:clamp(28px,4vw,52px) 0}
+.venue{font-weight:600;font-size:.95rem;color:var(--short)}
+.hero h1{margin-top:14px;font-size:clamp(2rem,4.2vw,3.1rem);font-weight:500;line-height:1.15;letter-spacing:-.03em;max-width:20em}
+.hero h1 b{font-weight:750}
+.lede{margin-top:18px;font-size:1.08rem;line-height:1.65;color:var(--muted);max-width:40em}
+.people{margin-top:22px;display:grid;gap:8px;justify-items:center;font-size:.98rem}
+.people .row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.actions{margin-top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.actions a,.actions span{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;font:500 .93rem/1 var(--body);text-decoration:none;background:var(--fg);color:var(--card);border:1.5px solid var(--fg)}
+.actions a:hover{background:var(--short);border-color:var(--short)}
+
+.actions svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+.ladder{padding-block:clamp(32px,4vw,52px) clamp(40px,5vw,64px);display:grid;gap:14px}
+.ladder-head{text-align:center;font-weight:600;font-size:1.05rem}
+.ladder-head span{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
+.rungs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.rung{display:grid;gap:10px;align-content:start}
+.a{--c:var(--short)}.b{--c:var(--mid)}.c{--c:var(--long)}
+.budget{display:grid;gap:7px}
+.budget .t{font-weight:700;font-size:1.05rem;color:var(--c)}
+.budget .t small{font-weight:400;color:var(--muted);font-size:.92rem;margin-left:6px}
+.bar{display:block;height:8px;background:repeating-linear-gradient(90deg,var(--line) 0 1.5px,transparent 1.5px calc(100%/var(--tot)));border-right:1.5px solid var(--line);position:relative}
+.bar i{position:absolute;inset:2px auto 2px 0;width:calc(100%*var(--n)/var(--tot));background:var(--c)}
+.ladder-foot{text-align:center;font-size:.9rem;color:var(--muted);margin-inline:auto}
+
+
+.sticky{position:fixed;inset:0 0 auto;z-index:20;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);transform:translateY(-100%);transition:transform .25s ease}
+.sticky.show{transform:none}
+.sticky .wrap{display:flex;align-items:center;gap:22px;height:56px}
+.sticky .home{font-weight:750;font-size:1.1rem;color:var(--fg);text-decoration:none;letter-spacing:-.02em}
+.sticky nav{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;font-size:.9rem;font-weight:500}
+.sticky nav a{color:var(--muted);text-decoration:none;white-space:nowrap;padding-block:8px}
+.sticky nav a:hover,.sticky nav a.here{color:var(--short)}
+
+
+main>section{padding-block:clamp(64px,8vw,104px)}
+.panel.mint{background:var(--mint)}.panel.sand{background:var(--sand)}.panel.sky{background:var(--sky)}.panel.plum{background:var(--plum)}
+.stack{display:grid;gap:clamp(28px,3.4vw,44px)}
+.head{display:grid;gap:12px;max-width:820px}
+.eyebrow{font:700 .78rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h2{font-size:clamp(1.65rem,3vw,2.4rem);font-weight:700;letter-spacing:-.025em}
+h2 em{font-style:normal;color:var(--short)}
+.plum h2 em{color:var(--mid)}
+h3{font-size:1.18rem;font-weight:650}
+h4{font-size:1rem;font-weight:700}
+.head p{color:var(--muted);max-width:68ch}
+.clip{position:relative;background:#000;overflow:hidden;border-radius:var(--r)}
+.clip video{width:100%}
+.toggle{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border:0;border-radius:50%;background:rgb(8 18 22/.6);cursor:pointer;display:grid;place-items:center;opacity:.8}
+.toggle:hover{opacity:1}
+.toggle::before{content:"";width:13px;height:13px;background:#fff;clip-path:polygon(15% 0,100% 50%,15% 100%)}
+.toggle.on::before{clip-path:polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,35% 100%,0 100%)}
+.tag{position:absolute;left:10px;top:10px;background:rgb(8 18 22/.66);color:#fff;font:700 .72rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;padding:7px 9px;border-radius:4px}
+.plate{background:#fff;border-radius:var(--r);padding:clamp(6px,1vw,12px);display:block}
+.paperfig{max-width:960px;width:100%;margin-inline:auto}
+.paperfig figcaption{text-align:center;margin-inline:auto;max-width:72ch;font-size:.9rem}
+.plate img{width:100%}
+a.plate{cursor:zoom-in}
+figure{display:grid;gap:12px;min-width:0}
+figcaption,.note{font-size:.95rem;line-height:1.5;color:var(--muted);max-width:80ch}
+figcaption b{color:var(--fg);font-weight:600}
+q{quotes:"“" "”"}
+
+
+.film{max-width:1000px;width:100%;margin-inline:auto}
+.film figcaption{text-align:center;margin-inline:auto}
+.abstract{max-width:860px;margin-inline:auto;display:grid;gap:18px}
+.abstract h3{text-align:center;font-size:clamp(1.4rem,2.4vw,1.85rem);font-weight:700}
+.abstract p{font-size:1.04rem;line-height:1.85}
+
+
+.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.module{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:grid;gap:8px;align-content:start}
+.module b{font:800 .8rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--short)}
+.module p{font-size:.98rem;color:var(--muted)}
+
+
+.scroll{overflow-x:auto;max-width:100%}
+.card{background:var(--card);border-radius:var(--r);padding:clamp(10px,1.6vw,20px);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:.5em .6em;white-space:nowrap;font-weight:400}
+th:first-child{text-align:left}
+thead th{border-bottom:1.5px solid var(--fg);font-weight:600;vertical-align:bottom}
+tbody tr+tr{border-top:1px solid var(--line)}
+td b{font-weight:700} td u{text-underline-offset:3px} td small{color:var(--muted);font-size:.86em}
+
+
+.runs{display:grid;gap:24px 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.run{display:grid;gap:10px;align-content:start}
+.pair{display:grid;gap:28px 24px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.aside{display:grid;gap:12px;align-content:center;height:100%}
+.aside p{color:var(--muted)}
+.three{display:grid;gap:20px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.demo4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px}
+
+
+.flag{display:inline-flex;gap:8px;align-items:center;justify-self:start;border:1.5px solid var(--mid);color:var(--mid);border-radius:999px;padding:5px 12px;font:700 .78rem/1 var(--display);letter-spacing:.1em;text-transform:uppercase}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+.pipe li{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:3px;align-content:start}
+.pipe li:not(:last-child)::after{content:"→";position:absolute;right:-22px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+.pipe small{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.pipe b{font-size:1.02rem}
+.pipe span{font-size:.9rem;color:var(--muted)}
+.pipe li.swap{border:1.5px solid var(--mid)}
+.pipe li.swap b{color:var(--mid)}
+.llmfig{max-width:1000px;width:100%;margin-inline:auto;display:grid;gap:14px}
+.llmfig .tabs{justify-content:center}
+.llmfig figcaption{display:grid;gap:8px;text-align:center;font-size:.95rem;color:var(--muted)}
+.bars{display:grid;gap:3px;min-width:120px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:600;font-size:.92rem;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--mid);border-color:var(--mid);color:#fff}
+.score{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;font-size:1rem;color:var(--fg)}
+.score span{white-space:nowrap}
+.score b{font-weight:700}
+.score .tg b{color:var(--mid)}
+.scope{border-left:3px solid var(--mid);padding:4px 0 4px 16px;display:grid;gap:8px;font-size:.96rem}
+.scope p{color:var(--muted)}
+.more-link{font-weight:600}
+
+
+.text{max-width:72ch}
+.cite{border-top:1px solid var(--line)}
+.bib-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+pre{margin:0;background:var(--card);color:var(--fg);padding:22px;border-radius:var(--r);overflow-x:auto;font:.9rem/1.65 var(--mono);border:1px solid var(--line)}
+pre mark{background:none;color:var(--long)}
+.copy{border:1.5px solid var(--fg);background:var(--fg);color:var(--card);border-radius:999px;padding:8px 18px;font-weight:500;cursor:pointer}
+footer{border-top:1px solid var(--line);color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px;padding-block:28px;font-size:.92rem}
+footer img{width:180px}
+footer a{color:var(--fg)}
+
+@media (max-width:900px){
+  .pipe{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pipe li:nth-child(2)::after{content:none}
+  .topnav{display:none}
+  .modules,.three{grid-template-columns:minmax(0,1fr)}
+  .demo4{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:700px){
+  .runs,.pair{grid-template-columns:minmax(0,1fr)}
+  .rungs{grid-template-columns:minmax(0,1fr)}
+  .pipe{grid-template-columns:minmax(0,1fr);gap:22px}
+  .pipe li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-20px;transform:translateX(-50%)}
+  .figscroll{overflow-x:auto}.figscroll img{width:760px;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sticky{transition:none}}
+ .person{white-space:nowrap;font-weight:650;text-decoration:none}
+.authorlist{line-height:1.85;max-width:900px}
+.metrics{width:100%;max-width:640px;margin:22px auto 0;border-collapse:collapse}
+.metrics td,.metrics th{padding:13px 9px;text-align:right;border-bottom:1px solid var(--line)}
+.metrics th:first-child{text-align:left}
+.metrics td{color:var(--short);font-weight:650}
+.transport{display:flex;justify-content:center;align-items:center;gap:14px;padding:10px 0;font:13px var(--mono);color:var(--muted)}
+.transport button{color:var(--short);font:600 14px var(--body);border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:20px;cursor:pointer}
+.transport progress{width:min(22vw,200px);accent-color:var(--short)}
+@media(max-width:1040px){.topnav{display:none}}
+@media(max-width:600px){.masthead{gap:10px}.masthead .brand{max-width:45%}.metrics td,.metrics th{padding:10px 4px;font-size:13px}.transport{gap:7px;font-size:11px}.transport button{font-size:12px;padding:8px}.authorlist{font-size:14px}.transport progress{width:15vw}}
+#bibtex,#bibtex .stack,#bibtex .wrap{min-width:0}
+pre#bib{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;min-width:0;box-sizing:border-box;tab-size:2}
+@media(max-width:540px){pre#bib{font-size:12px;padding:12px;line-height:1.6}}
+#results .wrap{max-width:640px}
+#results .head{text-align:center;justify-items:center}
+#results .metrics{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+#results .metrics tbody tr:last-child>*{border-bottom:0}
+#results .metrics td,#results .metrics th{padding:16px}
+#bibtex .stack{grid-template-columns:minmax(0,1fr)}
+@media(max-width:540px){#results .metrics td,#results .metrics th{padding:10px 6px;font-size:12px}}
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="masthead"><a class="person" href="../">← Haoyang Li</a>
+      <a class="brand" href="#top"><picture><source srcset="assets/img/rl2-banner-on-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/img/rl2-banner-on-light.webp" width="960" height="128" alt="RL² Lab — Real Life &amp; Real Learning Lab"></picture></a>
+      <nav class="topnav" aria-label="Page sections"><a href="#overview">Overview</a><a href="#method">Method</a><a href="#robot">On the robot</a><a href="#llm">With an LLM</a><a href="#bibtex">BibTeX</a></nav>
+    </div>
+    <div class="hero-copy">
+      <p class="venue">ICLR 2027</p>
+      <h1><b>TAMGen:</b> Time-Aware Motion Generation for Goal-Conditioned Humanoid Control</h1>
+      <div class="people"><p class="authorlist"><strong><a class="" href="../">Haoyang&nbsp;Li</a></strong>, Liyun&nbsp;Yan, Keqi&nbsp;Zhu, Chuxuan&nbsp;Huang, Yang&nbsp;Zhang, Jialing&nbsp;Zhu, Zhanxiang&nbsp;Cao, Yizhi&nbsp;Chen, Shengcheng&nbsp;Fu, Zihao&nbsp;Zhou, Jianming&nbsp;Ma, Jiangwei&nbsp;Zhong, Chen&nbsp;Zhang, Qiao&nbsp;Sun, Yue&nbsp;Gao</p><p>RL² Lab, Shanghai Jiao Tong University · Shanghai Innovation Institute</p></div><div class="actions" aria-label="Project resources">
+        <a href="https://openreview.net/forum?id=JthSLrEkea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7m-7 4h5"/></svg>Paper (OpenReview)</a>
+        
+        <a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>Video</a>
+        <a href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a6 6 0 0 0-5 6v7h6v-7H4M20 5a6 6 0 0 0-5 6v7h6v-7h-6"/></svg>BibTeX</a>
+        
+      </div>
+      <p class="lede">Give a humanoid the same goal and a different amount of time, and it should move differently. TAMGen generates whole-body motion for the time available, then selects a motion that reaches the goal with good physical quality.</p>
+    </div>
+    <figure class="ladder" aria-labelledby="ladder-title">
+      <p class="ladder-head" id="ladder-title">Move forward 3 m, in the time you are given<span>Real Unitree G1 · videos at 1× speed · each bar is the requested time, one tick per second</span></p>
+      <div class="rungs">
+        <div class="rung a"><div class="budget" style="--n:2;--tot:6"><span class="t">2 s<small>breaks into a run</small></span><span class="bar" aria-hidden="true"><i></i></span></div><div class="clip"><video src="assets/video/forward-2s.mp4" poster="assets/img/forward-2s-poster.webp" width="540" height="236" muted playsinline preload="auto" data-group="hero" aria-label="Robot moves forward 3 m with a 2 second time command and breaks into a run"></video></div></div>
+        <div class="rung b"><div class="budget" style="--n:3;--tot:6"><span class="t">3 s<small>long, quick steps</small></span><span class="bar" aria-hidden="true"><i></i></span></div><div class="clip"><video src="assets/video/forward-3s.mp4" poster="assets/img/forward-3s-poster.webp" width="540" height="236" muted playsinline preload="auto" data-group="hero" aria-label="Robot moves forward 3 m with a 3 second time command, taking long quick steps"></video></div></div>
+        <div class="rung c"><div class="budget" style="--n:6;--tot:6"><span class="t">6 s<small>short steps</small></span><span class="bar" aria-hidden="true"><i></i></span></div><div class="clip"><video src="assets/video/forward-6s.mp4" poster="assets/img/forward-6s-poster.webp" width="540" height="236" muted playsinline preload="auto" data-group="hero" aria-label="Robot moves forward 3 m with a 6 second time command, walking with short steps"></video></div></div>
+      </div>
+    </figure>
+  </div>
+</header>
+
+<div class="sticky" id="sticky" inert>
+  <div class="wrap"><a class="home" href="#top">TAMGen</a><nav aria-label="Section navigation"><a href="#overview">Overview</a><a href="#method">Method</a><a href="#robot">On the robot</a><a href="#extensions">Text &amp; video</a><a href="#llm">With an LLM</a><a href="#limitations">Limitations</a><a href="#bibtex">BibTeX</a></nav></div>
+</div>
+
+<main>
+<section id="overview">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">Overview</p><h2>Same goal, different time, <em>different motion.</em></h2></div>
+    <figure class="film"><div class="clip"><video src="assets/video/tamgen-full.mp4" poster="assets/img/tamgen-full-poster.webp" width="1920" height="1080" controls playsinline preload="none" data-full aria-label="TAMGen demonstration video"></video></div><figcaption>Demonstration video · 2:54 · English narration (text-to-speech) and captions.</figcaption></figure>
+    <div class="abstract">
+      <h3>Abstract</h3>
+      <p>Generative humanoid motion models can reach a spatial goal while still producing an inappropriate motion for the requested time. For the same spatial goal, simply speeding up or slowing down a motion to meet different time commands may compromise its physical quality, even if the endpoint remains accurate. This is because contact patterns and whole-body poses may also need to adapt to the time requirements. To address this challenge, we introduce <b>TAMGen</b>, a framework for time-aware motion generation and evaluation. Its <b>generator</b> uses flow matching with a root–pose architecture to capture the coupled effects of spatial goals and explicit time budgets, so that changing the time budget can change motion content rather than merely rescale playback speed. However, generated candidates may differ in target accuracy and physical quality. We therefore train a <b>Motion Compatibility Evaluator (MCE)</b> to assess complete candidates and select motions with better target accuracy and physical quality. When no duration is specified, MCE selects both a duration and a corresponding motion. Experiments show that TAMGen adjusts contact patterns and whole-body poses across different time commands. Compared with MotionBricks, TAMGen reduces root endpoint error by 81.6% on LAFAN and 84.9% on BoneSeed. Mean foot-sliding speed decreases by 48.6% on LAFAN and 31.6% on BoneSeed. Real-world experiments demonstrate real-time tracking of changing root and hand targets and recovery from external disturbances.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel mint" id="capabilities">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">What it does</p><h2>Time budgets, live targets, pushes, <em>text and video.</em></h2></div>
+    <figure class="paperfig"><a class="plate figscroll" href="assets/img/teaser.webp" target="_blank" rel="noopener" aria-label="Figure 1, open full size"><img src="assets/img/teaser.webp" width="2376" height="1132" loading="lazy" alt="Overview of TAMGen: time-conditioned goals, streaming targets, disturbance recovery, text-to-motion and video-to-motion on a humanoid robot"></a>
+    <figcaption><b>TAMGen capabilities in real-world humanoid control.</b> (A) Forward and circular motions under different duration commands. (B) Real-time motion generation and tracking during pose editing and object carrying. Coral circles mark root and hand targets. (C) Motion regeneration for recovery from external disturbances and return to the goal. (D–E) Extensions to text- and video-conditioned motion generation. Select the figure to open it full size.</figcaption></figure>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">The framework</p><h2>Generate for the time budget, <em>then pick a compatible motion.</em></h2></div>
+    <figure class="paperfig"><a class="plate figscroll" href="assets/img/method.webp" target="_blank" rel="noopener" aria-label="Figure 2, open full size"><img src="assets/img/method.webp" width="2501" height="1388" loading="lazy" alt="TAMGen framework: goals are converted to timed whole-body targets, the generator produces candidates, and the evaluator selects one"></a>
+    <figcaption><b>TAMGen framework.</b> Top: language, video, and sparse targets are converted or completed into whole-body goals; full-state targets bypass completion. Bottom: the time-conditioned Generator produces motion candidates, and the Motion Compatibility Evaluator selects a reference based on target accuracy and physical quality.</figcaption></figure>
+    <div class="modules">
+      <article class="module"><b>Generator</b><h3>Generate for the time budget</h3><p>Root Flow samples a path for the body, and Pose Flow adds the joint motion. Both are conditioned on the requested duration. Pose Flow also sees physical time and normalized progress, so poses can adapt to the time available.</p></article>
+      <article class="module"><b>Evaluator (MCE)</b><h3>Pick a compatible motion</h3><p>MCE gives each candidate one score covering goal matching and physical quality. With a set duration, it picks the best motion. With no duration, it picks the duration and the motion together.</p></article>
+      <article class="module"><b>On the robot</b><h3>Regenerate as things change</h3><p>A whole-body tracker follows the selected motion. When the target moves or the robot is pushed, TAMGen generates again from the current state.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="results"><div class="wrap"><div class="head"><h2>Evaluation</h2><p>Relative changes from MotionBricks. Lower is better on both motion datasets.</p></div><table class="metrics"><thead><tr><th>Metric</th><th>LAFAN</th><th>BoneSeed</th></tr></thead><tbody><tr><th>Root endpoint error</th><td>−81.6%</td><td>−84.9%</td></tr><tr><th>Mean foot-sliding speed</th><td>−48.6%</td><td>−31.6%</td></tr></tbody></table></div></section><section class="panel sky" id="robot">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">On the robot</p><h2>Real-time targets and recovery <em>on a Unitree G1.</em></h2><p>Every clip in this section is a real Unitree G1.</p></div>
+    <div class="head"><h3>Follow a circle in 8 s or 16 s</h3></div>
+    <div class="runs">
+      <div class="run a"><div class="budget" style="--n:8;--tot:16"><span class="t">8 s</span><span class="bar" aria-hidden="true"><i></i></span></div><div class="clip"><video src="assets/video/circle-8s.mp4" poster="assets/img/circle-8s-poster.webp" width="810" height="390" muted playsinline preload="none" data-group="circ" aria-label="Robot follows a circular path with an 8 second time command"></video></div></div>
+      <div class="run b"><div class="budget" style="--n:16;--tot:16"><span class="t">16 s</span><span class="bar" aria-hidden="true"><i></i></span></div><div class="clip"><video src="assets/video/circle-16s.mp4" poster="assets/img/circle-16s-poster.webp" width="810" height="390" muted playsinline preload="none" data-group="circ" aria-label="Robot follows a circular path with a 16 second time command"></video></div></div>
+    </div>
+    <div class="pair">
+      <figure><h3>Change the target pose online</h3><div class="clip"><video src="assets/video/pose-editing.mp4" poster="assets/img/pose-editing-poster.webp" width="1280" height="666" muted playsinline preload="none" loop aria-label="Operator sets two pose targets and the robot tracks each generated motion"></video></div><figcaption>An operator sets root and hand targets with mouse and keyboard. Each new target triggers a new motion from the robot’s current state. The target-setting view is an edited explanation and does not show inference latency.</figcaption></figure>
+      <figure><h3>Carry a box and place it</h3><div class="clip"><video src="assets/video/carry-place.mp4" poster="assets/img/carry-place-poster.webp" width="1280" height="666" muted playsinline preload="none" loop aria-label="Robot carries a box and places it, following three successive targets"></video></div><figcaption>Three targets in sequence guide the robot as it carries the box and places it. No intermediate poses are prescribed.</figcaption></figure>
+    </div>
+    <div class="pair">
+      <figure><div class="clip"><video src="assets/video/recovery.mp4" poster="assets/img/recovery-poster.webp" width="1100" height="670" muted playsinline preload="none" loop aria-label="Robot is kicked away from its goal and walks back"></video></div></figure>
+      <div class="aside"><h3>Return to the goal after a kick</h3><p>The goal stays the same. TAMGen regenerates the motion from where the robot ends up.</p><p>In a 3 m walking trial, the kick raises the distance to the goal from about 0.08 m to 0.80 m. Successive motion updates then bring the robot back toward the goal.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="extensions">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">Extensions</p><h2>From a sentence or a video <em>to robot motion.</em></h2><p>A vision-language model turns a prompt or a video into timed root and hand targets. TAMGen then generates the motion zero-shot, without modality-specific training.</p></div>
+    <div class="demo4">
+      <figure><div class="clip"><video src="assets/video/text-wave-right.mp4" poster="assets/img/text-wave-right-poster.webp" width="600" height="378" muted playsinline preload="none" loop aria-label="Robot walks and waves its right hand"></video></div><figcaption><b>Text.</b> <q>Walk forward and wave your right hand, while keeping your left hand by your side.</q></figcaption></figure>
+      <figure><div class="clip"><video src="assets/video/text-wave-left.mp4" poster="assets/img/text-wave-left-poster.webp" width="600" height="378" muted playsinline preload="none" loop aria-label="Robot walks and waves its left hand"></video></div><figcaption><b>Text.</b> <q>Walk forward and wave your left hand, while keeping your right hand by your side.</q></figcaption></figure>
+      <figure><div class="clip"><video src="assets/video/text-open-chest.mp4" poster="assets/img/text-open-chest-poster.webp" width="600" height="378" muted playsinline preload="none" loop aria-label="Robot brings both hands to its chest and opens its arms"></video></div><figcaption><b>Text.</b> <q>Move forward, bring both hands near your chest, then open both arms to the sides.</q></figcaption></figure>
+      <figure><div class="clip"><video src="assets/video/video-to-motion.mp4" poster="assets/img/video-to-motion-poster.webp" width="842" height="532" muted playsinline preload="none" loop aria-label="Input video of a person beside the robot performing the matching motion"></video></div><figcaption><b>Video.</b> Left: a person’s motion, the input. Right: the real robot, with motion generated by TAMGen.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="panel plum" id="llm">
+  <div class="wrap stack">
+    <div class="head"><span class="flag">Personal extension by Haoyang Li · Beyond the ICLR paper</span><h2>Under an LLM planner, TAMGen <em>gets the robot there on time.</em></h2><p>We gave an LLM timed tasks in simulation, such as <q>go around the table and reach the blue mark within 3.8&nbsp;s</q>. The LLM only says <i>where</i> the robot should be and <i>by when</i>. Something has to turn that into full-body motion. We compared TAMGen with plain interpolation between the LLM’s waypoints, keeping everything else the same.</p></div>
+    <ol class="pipe" aria-label="Pipeline">
+      <li><small>1 · Plan</small><b>LLM</b><span>a few waypoints, each with a time</span></li>
+      <li class="swap"><small>2 · Motion · the only change</small><b>TAMGen</b><span>vs. interpolation between waypoints</span></li>
+      <li><small>3 · Track</small><b>Tracking controller</b><span>the same one for both (GRIT)</span></li>
+      <li><small>4 · Check</small><b>Simulated G1</b><span>on time, no fall, stays at the goal?</span></li>
+    </ol>
+    <figure class="llmfig" id="llm-panel" role="tabpanel" aria-labelledby="t0">
+      <div class="tabs" role="tablist" aria-label="Task group">
+        <button role="tab" id="t0" aria-selected="true" aria-controls="llm-panel" data-i="0">Reach on time</button>
+        <button role="tab" id="t1" aria-selected="false" aria-controls="llm-panel" data-i="1" tabindex="-1">Shuttle, stop, chase</button>
+        <button role="tab" id="t2" aria-selected="false" aria-controls="llm-panel" data-i="2" tabindex="-1">Punch &amp; sit</button>
+      </div>
+      <div class="clip"><video id="llm-video" src="assets/video/llm/timed-locomotion.mp4" poster="assets/img/llm/timed-locomotion.webp" width="1280" height="400" muted playsinline preload="none" loop aria-label="Left: interpolation. Right: TAMGen. Both execute the same LLM plan"></video></div>
+      <figcaption><span class="score" id="llm-score"></span><span id="llm-cap"></span></figcaption>
+    </figure>
+    <div class="scope">
+      <p><b style="color:var(--fg)">How far this goes.</b> Simulation only, on tasks we chose because timing matters there; with relaxed deadlines the methods tie. With a smaller planner (Qwen3.5-27B), the gap is about as clear when its thinking mode is on (a run we added after seeing the next result); with thinking off, its plans are often impossible to follow on time, everything fails, and the gap is not significant.</p>
+      <p><a class="more-link" href="llm-planner/">Full report: protocol, per-task results, more baselines and all limitations →</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="limitations">
+  <div class="wrap stack">
+    <div class="head"><p class="eyebrow">Limitations</p><h2>What TAMGen does not do yet.</h2></div>
+    <p class="text">TAMGen does not model objects, and MCE does not yet account for the tracker’s execution limits. For time budgets that are very short or very long for the distance, such as 3 m in 1 s or in 2 minutes, the motion still reaches the goal but may not be physically plausible.</p>
+  </div>
+</section>
+
+<section class="cite" id="bibtex">
+  <div class="wrap stack">
+    <div class="bib-head"><div class="head"><p class="eyebrow">Citation</p><h2>BibTeX</h2></div><button class="copy" id="copy" type="button">Copy BibTeX</button></div>
+    <pre id="bib" tabindex="0">@inproceedings{tamgen2027,
+  title = {{TAMGen: Time-Aware Motion Generation for Goal-Conditioned
+          Humanoid Control}},
+  author = {Haoyang Li and Liyun Yan and Keqi Zhu and Chuxuan Huang and
+            Yang Zhang and Jialing Zhu and Zhanxiang Cao and
+            Yizhi Chen and Shengcheng Fu and Zihao Zhou and
+            Jianming Ma and Jiangwei Zhong and Chen Zhang and
+            Qiao Sun and Yue Gao},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year = {2027},
+  url = {https://openreview.net/forum?id=JthSLrEkea}
+}</pre>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <picture><source srcset="assets/img/rl2-banner-on-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/img/rl2-banner-on-light.webp" width="960" height="128" alt="RL² Lab — Real Life &amp; Real Learning Lab"></picture>
+    <span>TAMGen · ICLR 2027</span>
+    <a href="#top">Back to top ↑</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+
+  const clips = [...document.querySelectorAll("video:not([data-full])")];
+  const groups = new Map();
+  clips.forEach((v, i) => {
+    const key = v.dataset.group || "solo" + i;
+    if (!groups.has(key)) groups.set(key, { videos: [], buttons: [], visible: new Set(), paused: calm });
+    const g = groups.get(key);
+    g.videos.push(v);
+    v.controls = false;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "toggle";
+    v.after(b); g.buttons.push(b);
+    b.addEventListener("click", () => { g.paused = !g.paused; sync(g); });
+    v.addEventListener("ended", () => {
+      if (!g.videos.every(x => x.ended)) return;
+      g.videos.forEach(x => { x.currentTime = 0; }); sync(g);
+    });
+  });
+  function sync(g) {
+    const run = !document.hidden && !g.paused && g.visible.size > 0;
+    g.videos.forEach(v => { if (run) { v.play().catch(() => {}); } else v.pause(); });
+    g.buttons.forEach(b => { b.classList.toggle("on", !g.paused); b.setAttribute("aria-label", g.paused ? "Play" : "Pause"); });
+  }
+  const groupOf = v => [...groups.values()].find(x => x.videos.includes(v));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const g = groupOf(e.target);
+    e.isIntersecting ? g.visible.add(e.target) : g.visible.delete(e.target);
+    sync(g);
+  }), { threshold: 0.2 });
+  for (const [key, g] of groups) {
+    if (g.videos.length < 2) continue;
+    const bar=document.createElement('div');
+    bar.className='transport';
+    const v=g.videos[0], length=key==='hero'?7.7:18.5;
+    bar.innerHTML='<button type="button">Replay together</button><progress value="0" aria-label="Elapsed clip time"></progress><output></output>';
+    v.closest('.rungs,.runs').after(bar);
+    const line=bar.querySelector('progress'), out=bar.querySelector('output');
+    const tick=()=>{line.max=v.duration||length;line.value=v.currentTime;out.textContent=v.currentTime.toFixed(1)+' / '+line.max.toFixed(1)+' s · 1×'};
+    v.addEventListener('timeupdate',tick); tick();
+    bar.querySelector('button').onclick=()=>{g.videos.forEach(x=>{x.currentTime=0;x.playbackRate=1});g.paused=false;sync(g)};
+    v.addEventListener('timeupdate',()=>{if(v.paused||v.seeking||v.ended)return;for(const other of g.videos.slice(1))if(other.readyState>=2&&!other.seeking&&!other.ended&&Math.abs(other.currentTime-v.currentTime)>.12)other.currentTime=v.currentTime});
+  }
+  const full=document.querySelector('[data-full]');
+  new IntersectionObserver(([e])=>{if(!e.isIntersecting) full.pause()}).observe(full);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)full.pause();groups.forEach(sync)});
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches){full.pause();groups.forEach(g=>{g.paused=true;sync(g)})}});
+  groups.forEach(sync);
+  clips.forEach(v => io.observe(v));
+
+  const sticky = document.getElementById("sticky"), hero = document.getElementById("top");
+  new IntersectionObserver(([e]) => {
+    const show = !e.isIntersecting;
+    sticky.classList.toggle("show", show);
+    sticky.inert = !show;
+  }, { rootMargin: "-56px 0px 0px 0px" }).observe(hero);
+  const links = [...sticky.querySelectorAll("nav a")];
+  const spy = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.classList.toggle("here", a.getAttribute("href") === "#" + e.target.id));
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  links.forEach(a => { const s = document.querySelector(a.getAttribute("href")); if (s) spy.observe(s); });
+
+  const batches = [
+    { src: "assets/video/llm/timed-locomotion.mp4", poster: "assets/img/llm/timed-locomotion.webp", n: 40, tg: 26, ip: 10,
+      cap: "A timed dash, going around a table, a two-stop relay, and catching a moving cart. Left: interpolation. Right: TAMGen. Same LLM plan; the deadline is shown at the bottom. Clips show runs where TAMGen succeeded and interpolation failed." },
+    { src: "assets/video/llm/more-timed-tasks.mp4", poster: "assets/img/llm/more-timed-tasks.webp", n: 30, tg: 21, ip: 4,
+      cap: "Three more tasks, added later on new scenarios: a shuttle run, stop-and-go, and chasing a cart that drives away. TAMGen never fell; its failures were late arrivals. Clips chosen the same way." },
+    { src: "assets/video/llm/arena-port.mp4", poster: "assets/img/llm/arena-port.webp", n: 20, tg: 17, ip: 13,
+      cap: "Hitting a punching bag and sitting on a sofa, adapted from HumanoidArena (not official scores). Interpolation adds no steps, so the robot stops short of the bag; TAMGen steps in. Here the gap is small and not statistically significant. Clips picked by hand." }
+  ];
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const vid = document.getElementById("llm-video"), score = document.getElementById("llm-score"), cap = document.getElementById("llm-cap"), panel = document.getElementById("llm-panel");
+  function show(i, focus) {
+    tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
+    if (focus) tabs[i].focus();
+    panel.setAttribute("aria-labelledby", tabs[i].id);
+    const b = batches[i];
+    if (!vid.src.endsWith(b.src)) { vid.poster = b.poster; vid.src = b.src; }
+    score.innerHTML = `<span>Successful runs out of ${b.n}:</span><span class="tg">TAMGen <b>${b.tg}</b></span><span>Interpolation <b>${b.ip}</b></span>`;
+    cap.textContent = b.cap;
+    const g = groupOf(vid); if (g) sync(g);
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => show(i));
+    t.addEventListener("keydown", e => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { e.preventDefault(); show((i + d + tabs.length) % tabs.length, true); }
+    });
+  });
+  show(0);
+
+  const btn = document.getElementById("copy"), bib = document.getElementById("bib");
+  btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(bib.textContent); btn.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(bib); btn.textContent = "Selected, press copy"; }
+    setTimeout(() => { btn.textContent = "Copy BibTeX"; }, 2000);
+  });
+})();
+</script>
+</body>
+</html>

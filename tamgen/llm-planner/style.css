@@ -1,0 +1,256 @@
+@font-face { font-family: Inter; src: url("../assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap }
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --ink: #121d33;
+  --text: #364458;
+  --muted: #586880;
+  --line: #dce3ed;
+  --neutral: #f6f8fb;
+  --blue: #2658da;
+  --tint: #eff5ff;
+  --shade: #c7dbff;
+  --board: #f8faff;
+  --grid: #c2d3f3;
+  --dot: #dfe7f6;
+  --wire: #768bb0;
+  --bar: #91a1ba;
+  --track: #e9edf4;
+  --width: 1040px;
+  --header: 68px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #101520;
+  --ink: #f2f5ff;
+  --text: #ced6e5;
+  --muted: #abb9d0;
+  --line: #303c52;
+  --neutral: #19212f;
+  --blue: #88afff;
+  --tint: #1b2a45;
+  --shade: #324f7e;
+  --board: #151e2e;
+  --grid: #41577f;
+  --dot: #243249;
+  --wire: #91a8cd;
+  --bar: #8195b5;
+  --track: #29364a;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: 16px/1.65 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",  sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main, .bar { width: min(var(--width), 90%); margin: auto }
+main { padding-bottom: 100px }
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.bar, nav, .brand, .summary-title, .meta { display: flex; align-items: center }
+.bar { height: var(--header); max-width: 1180px; width: 90% }
+a { color: inherit; text-decoration: none }
+.brand { margin-right: auto; gap: 10px; color: var(--ink); font-size: 21px; letter-spacing: -.8px; font-weight: 700 }
+.brand svg { color: var(--blue); margin-top: -3px }
+nav { gap: clamp(18px, 2.6vw, 36px); font-size: 14px; font-weight: 500; height: 100% }
+nav a { display: grid; height: 100%; align-items: center; padding-top: 2px; border-bottom: 2px solid transparent }
+nav a[aria-current] { border-color: var(--blue) }
+nav a:hover, nav a[aria-current], summary:hover { color: var(--blue) }
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  margin-left: 30px;
+}
+button:hover { background: var(--neutral) }
+button svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#menu, .sun { display: none }
+
+[data-theme="dark"] .moon { display: none }
+[data-theme="dark"] .sun { display: block }
+section, article { scroll-margin-top: calc(var(--header) + 24px) }
+h1, h2, h3, p, figure, ul { margin: 0 }
+h1, h2 { color: var(--ink); font-weight: 700 }
+h1 { font-size: clamp(39px, 5.1vw, 62px); line-height: 1.09; letter-spacing: -.03em; text-wrap: balance }
+h1 em { color: var(--blue) }
+h2 { font-size: clamp(30px, 3.5vw, 40px); line-height: 1.2; letter-spacing: -.025em }
+h3 { font-size: 20px; color: var(--ink); line-height: 1.4; margin-top: 30px }
+p { margin-top: 15px }
+b, strong { color: var(--ink); font-weight: 600 }
+#overview { text-align: center; padding-top: 48px }
+.intro { font-size: 18px; max-width: 820px; margin: 20px auto 0; line-height: 1.6; text-wrap: pretty }
+.pipeline {
+  border-radius: 16px;
+  margin-top: 32px;
+  background: radial-gradient(circle, var(--dot) .8px, transparent 1px) center / 14px 14px, var(--board);
+  border: 1px solid var(--line);
+  padding: 6px 0;
+}
+.pipeline svg { width: 100%; display: block }
+.pipeline .compact { display: none }
+.pipeline text { text-anchor: middle; fill: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: -.25px }
+.pose, .plot, .connector { fill: none; stroke-linejoin: round; stroke-linecap: round }
+.pose { stroke-width: 4 }
+.plot { stroke: var(--muted); stroke-width: 2.2 }
+.connector { stroke: var(--wire); stroke-width: 1.6 }
+.arrow { marker-end: url(#tip) }
+#methods rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.3 }
+#methods text { text-anchor: start; font-size: 15px }
+#methods .selected rect { fill: var(--tint); stroke: var(--blue) }
+#methods .selected text { fill: var(--blue) }
+#methods .selected path { stroke: var(--blue) }
+.summary { margin-top: 37px }
+.summary-title { justify-content: space-between; gap: 4px; align-items: baseline; flex-wrap: wrap }
+.summary-title h2 { font-size: 32px }
+.summary-title span, .meta { font-size: 14px; color: var(--muted); font-weight: 500 }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+.metric { padding: 20px 26px 24px; position: relative }
+.metric + .metric { border-left: 1px solid var(--line) }
+.metric:first-child { background: var(--tint) }
+.metric h3 { margin: 0; font-size: 16px; font-weight: 600 }
+.score { display: flex; align-items: baseline; gap: 4px; color: var(--muted); font-size: 21px; letter-spacing: -.045em; line-height: 1.1; margin: 7px 0 14px }
+.score strong { font-size: 46px; letter-spacing: -.025em; font-weight: 600 }
+.metric:first-child :is(strong,h3) { color: var(--blue) }
+.track { background: var(--track); border-radius: 6px; height: 6px }
+.track span { display: block; height: 100%; border-radius: inherit; background: var(--bar) }
+.metric:first-child .track { background: var(--shade) }
+.metric:first-child .track span { background: var(--blue) }
+.takeaway { margin-top: 20px; font-size: 17px }
+article, :is(#qwen, #protocol, #limitations) { margin-top: 52px; padding-top: 44px; border-top: 1px solid var(--line) }
+.meta { gap: 10px; margin-bottom: 12px }
+.meta span { font-weight: 650; color: var(--blue); text-transform: uppercase; letter-spacing: .1em; font-size: 13px; border-right: 1px solid var(--line); padding-right: 13px; margin-right: 3px }
+.meta i { font-style: normal }
+.table-wrap { margin: 24px 0 18px; border: 1px solid var(--line); border-radius: 12px; overflow: auto }
+table { border-spacing: 0; width: 100%; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.45 }
+th, td { padding: 12px 17px; width: 14% }
+th:first-child, .arena td:first-child, .arena th:nth-child(2) { width: auto; text-align: left }
+th { color: var(--ink); font-weight: 500 }
+thead th, .total > * { font-weight: 600; color: var(--ink); background: var(--neutral) }
+tbody :is(td,th) { border-top: 1px solid var(--line) }
+:where(#results) tr > :last-child, #qwen .tamgen { background: var(--tint); color: var(--blue); font-weight: 600 }
+.total td:last-child, #qwen .total .tamgen { background: color-mix(in srgb, var(--tint) 55%, var(--shade)) }
+.arena tr:not(.total) > :first-child { width: 22% }
+.stats { font-size: 15px; font-variant-numeric: tabular-nums }
+.stats b { color: var(--blue); margin-right: .45em }
+.examples { margin-top: 26px }
+video { width: 100%; height: auto; border-radius: 12px; display: block; background: #101b29 }
+figcaption { color: var(--muted); margin-top: 12px; text-align: center; font-size: 14px }
+details { margin-top: 24px; padding: 15px 20px; border: 1px solid var(--line); border-radius: 12px }
+summary { font-weight: 600; color: var(--ink); cursor: pointer }
+summary::marker, li::marker { color: var(--blue) }
+.run-note { display: inline-block; vertical-align: middle; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; color: var(--blue); background: var(--tint) }
+#qwen .table-wrap { margin-top: 16px }
+#qwen .stats + .stats { margin-top: 6px }
+#qwen td, #qwen th { width: auto; padding: 9px 10px }
+.pooled small { display: block; color: var(--muted); font-size: 13px }
+.pooled strong { color: var(--blue) }
+.pooled td { white-space: nowrap }
+.runs :is([rowspan], [scope="row"], .group) { text-align: left }
+.runs thead tr + tr th { text-align: center; border-top: 1px solid var(--line) }
+.runs [scope="colgroup"], .runs .tamgen + * { border-left: 1px solid var(--line) }
+@media (max-width: 760px) {
+  #qwen :is(table, thead, tbody) { display: block }
+  #qwen tr { display: grid }
+  #qwen :is(td, th) { padding: 7px 3px; font-size: 13px }
+  #qwen tbody th { padding-inline: 10px; background: var(--neutral); font-weight: 600 }
+  #qwen :is(.pooled thead, .runs thead tr:first-child, .runs .tamgen ~ th) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)
+  }
+  .pooled tr { grid-template-columns: repeat(3, 1fr) }
+  .pooled th, .pooled td:nth-last-child(-n+2) { grid-column: 1 / -1 }
+  .pooled td::before { content: attr(data-label); display: block; font-weight: 600 }
+  #qwen .pooled td:nth-last-child(-n+2) { display: flex; justify-content: space-between; padding-inline: 10px }
+  .runs tr { grid-template-columns: 1fr .9fr 1fr 1.1fr 1.2fr }
+  .arena-runs tr { grid-template-columns: repeat(4, 1fr) }
+  .runs thead tr + tr th:first-child { grid-column: 2 }
+  .runs thead tr + tr { background: var(--neutral) }
+  .runs thead tr + tr th { border: 0 }
+  .runs .tamgen + td { border-left: 0 }
+  .runs tbody th { grid-column: 1 / -1 }
+  .runs .group { grid-column: 1 / 3; background: var(--neutral); text-align: center }
+  .runs .group + th { grid-column: 3 / -1 }
+  .runs tbody tr::before, .runs tbody tr::after {
+    grid-column: 1; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500
+  }
+  .runs tbody tr::before { content: "Run A"; grid-row: 2 }
+  .runs tbody tr::after { content: "Run B"; grid-row: 3 }
+}
+ul { padding-left: 1.25em; margin-top: 15px }
+li { margin-top: .55em; padding-left: .35em }
+@media (max-width: 900px) {
+  .metric { padding: 16px 20px 20px }
+  .intro { font-size: 17px }
+  th, td { padding: 11px 10px }
+  nav { gap: 15px }
+  button { margin-left: 16px }
+  .pipeline text { font-size: 18px }
+  #methods text { font-size: 17px }
+}
+@media (max-width: 760px) {
+  :root { --header: 58px }
+  nav { display: none; position: absolute; top: 100%; left: 0; right: 0; height: auto; background: var(--paper); padding: 10px 5%; box-shadow: 0 10px 18px #11182e10; border-bottom: 1px solid var(--line) }
+  nav.open { display: block }
+  nav a { padding: 9px 0; height: auto }
+  nav a[aria-current] { border-color: transparent }
+  #menu { display: grid; border: none; margin-left: 6px }
+  .brand { font-size: 19px }
+  .brand svg { width: 29px }
+  #overview { padding-top: 32px }
+  h1 { font-size: clamp(31px, 5.2vw, 40px) }
+  .intro, .takeaway { font-size: 16px }
+  .pipeline { margin-top: 22px }
+  .metric { padding: 14px 16px 18px }
+  .score strong { font-size: 36px }
+  .score { font-size: 18px }
+  article, :is(#qwen, #protocol, #limitations) { margin-top: 34px; padding-top: 30px }
+  .meta, figcaption { font-size: 13px }
+  th, td { font-size: 14px; padding: 10px 7px }
+  .table-wrap { margin-top: 18px }
+  .summary { margin-top: 27px }
+}
+@media (max-width: 640px) {
+  h1 { font-size: clamp(29px, 7.9vw, 38px) }
+  .pipeline .wide { position: absolute; width: 0; height: 0; overflow: hidden }
+  .pipeline .compact { display: block; max-width: 340px; margin: auto }
+  .pipeline text { font-size: 15px }
+  #methods text { font-size: 14px }
+  .metrics { grid-template-columns: repeat(2, 1fr); margin-top: 13px }
+  .metric:nth-child(3) { border-left: none }
+  .metric:nth-child(n+3) { border-top: 1px solid var(--line) }
+  .metric h3 { font-size: 14px }
+  .score { margin: 3px 0 10px }
+  .track { height: 5px }
+  .summary-title { flex-direction: column }
+  .summary-title h2 { font-size: 29px }
+  th, td { padding: 10px 5px; font-size: 13px }
+  .arena tr:not(.total) > :first-child { width: 23% }
+  th:first-child, .arena td:first-child { padding-left: 9px }
+  .table-wrap { border-radius: 8px }
+  video { border-radius: 6px }
+  details { padding: 12px }
+  .meta { gap: 7px }
+}
+@media (max-width: 430px) {
+  th, td { font-size: 12px; padding-inline: 4px }
+  .arena tr:not(.total) > :first-child { width: auto }
+  .arena { min-width: 326px }
+  .arena td:first-child { max-width: 82px }
+  .meta { font-size: 12px }
+}
+
+.person{margin-right:20px;white-space:nowrap;font-size:14px;font-weight:600}
+@media(max-width:1060px) and (min-width:761px){.brand svg{display:none}.brand{font-size:15px;white-space:nowrap}nav{gap:10px;font-size:12px}.person{font-size:12px;margin-right:10px}}
+@media(max-width:550px){.brand svg{display:none}.person{margin-right:12px;font-size:13px}.brand{font-size:14px}}

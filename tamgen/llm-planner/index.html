@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <title>Same LLM plan, different middle layer: TAMGen vs. interpolation</title>
+  <script>
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+    function followSystemTheme() {
+      document.documentElement.dataset.theme = systemTheme.matches ? 'dark' : 'light';
+    }
+    followSystemTheme();
+    systemTheme.addEventListener('change', followSystemTheme);
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar"><a class="person" href="../../">← Haoyang Li</a>
+    <a class="brand" href="../#llm" title="Back to the TAMGen project page">
+      <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+        <path d="m2 23 16 8 16-8v5l-16 8L2 28z" fill="currentColor"/>
+        <path d="m2 15 16 8 16-8v5l-16 8L2 20z" fill="currentColor" opacity=".75"/>
+        <path d="m2 12 16-9 16 9-16 8z" fill="currentColor"/>
+        <path d="m9 12 9-5 9 5-9 4.5z" fill="white" opacity=".3"/>
+      </svg>
+      ← TAMGen
+    </a>
+    <nav aria-label="Page sections" id="sections">
+      <a href="#overview" aria-current="location">Overview</a>
+      <a href="#results">Results</a>
+      <a href="#qwen">Qwen3.5-27B</a>
+      <a href="#protocol">Protocol</a>
+      <a href="#limitations">Limitations</a>
+    </nav>
+    <button id="theme" aria-label="Switch color theme" title="Switch color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="moon" d="M20.8 14a9 9 0 0 1-10.9-11 9 9 0 1 0 10.9 11Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+      </svg>
+    </button>
+    <button id="menu" aria-controls="sections" aria-expanded="false" aria-label="Page sections">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <section id="overview">
+    <h1>Same LLM plan, different middle layer:<br> <em>TAMGen</em> vs. interpolation</h1>
+    <p class="intro">What changes when we swap only the middle layer? We run the same LLM plan of timed whole-body keyframes on a Unitree G1 in MuJoCo, with no training.</p>
+
+    <figure class="pipeline" role="img" aria-label="LLM planner to keyframes, then linear, min-jerk or TAMGen with GRIT, or a straight path with GR00T in batches 1–2, then MuJoCo G1.">
+      <svg class="wide" viewBox="0 0 1000 188" aria-hidden="true">
+        <defs>
+          <marker id="tip" viewBox="0 0 9 10" refX="8" refY="5" markerWidth="7" markerHeight="8" orient="auto-start-reverse">
+            <path d="M1 1 8 5 1 9" fill="none" stroke="var(--wire)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <g id="plate" stroke="var(--blue)" stroke-linejoin="round" stroke-width="1.5">
+            <path d="M-36 0v6q0 2 3 3L-4 23q4 2 8 0L33 9q3-1 3-3V0Z" fill="var(--shade)"/>
+            <path d="M-34-3-4-18q4-2 8 0L34-3q5 3 0 6L4 18q-4 2-8 0L-34 3q-5-3 0-6Z" fill="var(--paper)"/>
+            <path d="m20 14 3-1.5m4-2 3-1.5"/>
+          </g>
+          <g id="planner">
+            <use href="#plate" y="14"/>
+            <use href="#plate" y="1"/>
+            <use href="#plate" y="-12"/>
+            <g transform="translate(0 -12) scale(1 .55)" stroke="var(--blue)" stroke-width="1.8" fill="var(--blue)">
+              <path fill="none" d="M-19 0 0-15 18 0 0 15ZM-19 0h37M0-15v30"/>
+              <circle r="5"/><circle cx="-18" r="3.5"/><circle cx="18" r="3.5"/><circle cy="-15" r="3.5"/><circle cy="15" r="3.5"/>
+            </g>
+            <text text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600" y="64">LLM planner</text>
+          </g>
+          <g id="keyframes">
+            <g stroke="var(--blue)" stroke-width="1.6" fill="var(--paper)">
+              <g opacity=".48" transform="translate(-48 -31)">
+                <rect width="44" height="56" rx="5"/>
+                <circle cx="16" cy="13" r="4" fill="var(--blue)"/>
+                <path class="pose" d="m16 21-1 12 6 12M15 33l-6 11m1-15 6-9 7 10"/>
+              </g>
+              <g opacity=".8" transform="translate(-23 -23)">
+                <rect width="44" height="56" rx="5"/>
+                <circle cx="20" cy="13" r="4" fill="var(--blue)"/>
+                <path class="pose" d="m19 21-5 11 8 5 1 9M14 32l-3 10-6 2M7 28l5-7 7-1 5 8 7-3"/>
+              </g>
+              <g transform="translate(3 -31)">
+                <rect width="46" height="56" rx="5"/>
+                <circle cx="29" cy="12" r="4" fill="var(--blue)"/>
+                <path class="pose" d="m24 20-6 12-5 8-9-2m14-6 10 3 6 11M9 26l6-7 9 1 7 7 8-7"/>
+              </g>
+            </g>
+            <text text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600" y="64">Keyframes</text>
+          </g>
+          <g id="methods">
+            <g transform="translate(-76 -74)">
+              <rect width="152" height="32" rx="7"/>
+              <path class="plot" d="M17 23 43 9"/>
+              <text text-anchor="start" fill="var(--ink)" font-size="15" font-weight="600" x="59" y="21">Linear</text>
+            </g>
+            <g transform="translate(-76 -34)">
+              <rect width="152" height="32" rx="7"/>
+              <path class="plot" d="M17 23C34 23 26 9 43 9"/>
+              <text text-anchor="start" fill="var(--ink)" font-size="15" font-weight="600" x="59" y="21">Min-jerk</text>
+            </g>
+            <g transform="translate(-76 6)">
+              <rect width="152" height="32" rx="7"/>
+              <path class="plot" d="M17 22h7V16h11v-6h8"/>
+              <text text-anchor="start" fill="var(--ink)" font-size="15" font-weight="600" x="59" y="21">GR00T</text>
+            </g>
+            <g class="selected" transform="translate(-76 46)">
+              <rect width="152" height="32" rx="7"/>
+              <path class="plot" d="M17 21c6 0 6-14 12-9s8 13 14-3"/>
+              <text text-anchor="start" fill="var(--ink)" font-size="15" font-weight="600" x="59" y="21">TAMGen</text>
+            </g>
+          </g>
+          <g id="tracker">
+            <g stroke="var(--blue)" stroke-width="1.7" fill="none">
+              <circle r="32" fill="var(--paper)"/>
+              <circle r="25" stroke-dasharray="2 3" opacity=".55"/>
+              <path d="M-40 0h14m52 0h14M0-40v14m0 52v14"/>
+              <circle cy="-14" r="4" fill="var(--blue)"/>
+              <path class="pose" d="M0-6V5l-8 13M0 5l8 13M-15-8l15 3 15-3"/>
+            </g>
+            <text text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600" y="64">GRIT or GR00T</text>
+          </g>
+          <g id="g1">
+            <g fill="var(--tint)" stroke="var(--grid)" stroke-width="1" stroke-linejoin="round">
+              <path d="M-50 28 0 10l50 18L0 46z"/>
+              <path d="m-37.5 23.5 50 18m-37.5-22.5 50 18M-12.5 14.5l50 18M37.5 23.5l-50 18M25 19l-50 18M12.5 14.5l-50 18"/>
+            </g>
+            <g transform="translate(1 -8)" stroke="#233455" stroke-linejoin="round" stroke-width="1.35" fill="#f6f9ff">
+              <path d="M-10 8-16 22l-4 11 5 2 8-12L0 10M2 8l8 13 4 15 5-1-2-18L10 5Z" fill="#344467"/>
+              <path d="M-18 23l7 2-5 9-4-2zM11 23l7-2 1 12-5 2zM1 11l9-3 6 10-7 2zM-10 7l-7 12 7 2L-2 9z"/>
+              <path d="M-21 32l6 1 4 4-1 2-12-3zM14 35l5-2 5 4v2l-10 1z" fill="#647ba1"/>
+              <path d="M-10-7h19l1 15-8 5-12-4z" fill="#3b4a69"/>
+              <path d="m-10 2 7 2 12-3 2 7-10 3-12-4Z"/>
+              <path d="m-11-21 8-4h10l6 4-4 16-10 3-9-4z"/>
+              <path fill="#aabfe2" d="m-10-20 6 5 3 12-9-3z" stroke="none"/>
+              <path d="m1-13 6-1" stroke="#3167fa" stroke-width="2.8"/>
+              <path d="M-5-26v-6h10v7z" fill="#243453"/>
+              <path d="M-7-31v-6q0-6 7-6t7 6v6q-1 6-7 5t-7-5z"/>
+              <path d="M-3-38q5-2 10 0v7q-4 4-9 1z" fill="#202d49"/>
+              <path d="m0-35 5-.6" stroke="#78abff"/>
+              <path d="m-13-20-9 15 1 14M13-20l6 13 6 7" fill="none" stroke-width="6" stroke-linecap="round"/>
+              <path d="m-18-20 7 4-7 11-6-4zm29 4 6-4 5 10-6 3zM-25-4l7 1v10h-5zm43 2 5-5 6 6-5 5z"/>
+              <circle cx="-13" cy="-19" r="5"/><circle cx="13" cy="-19" r="4.5"/>
+              <circle cx="-13" cy="-19" r="2" fill="#547aff" stroke="none"/>
+            </g>
+            <text text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="600" y="64">MuJoCo G1</text>
+          </g>
+          <g id="fork" class="connector">
+            <path d="M-115 2h9q10 0 10-10v-40q0-10 10-10h9M-96-27q0 9 10 9h9M-106 2q10 0 10 10v40q0 10 10 10h9M-96 31q0-9 10-9h9"/>
+          </g>
+        </defs>
+        <g transform="translate(500 92)">
+          <use href="#planner" x="-408"/>
+          <use href="#keyframes" x="-225"/>
+          <use href="#methods"/>
+          <use href="#tracker" x="225"/>
+          <use href="#g1" x="408"/>
+          <use href="#fork"/><use href="#fork" transform="scale(-1 1)"/>
+          <path class="connector arrow" d="M-350 2h57"/>
+          <path class="connector arrow" d="M-161 2h46"/>
+          <path class="connector arrow" d="M115 2h52"/>
+          <path class="connector arrow" d="M282 2h60"/>
+        </g>
+      </svg>
+      <svg class="compact" viewBox="0 0 340 474" aria-hidden="true">
+        <use href="#planner" x="82" y="55"/>
+        <use href="#keyframes" x="256" y="55"/>
+        <use href="#methods" x="170" y="232"/>
+        <use href="#fork" x="170" y="232"/>
+        <use href="#fork" transform="translate(170 232) scale(-1 1)"/>
+        <use href="#tracker" x="82" y="386"/>
+        <use href="#g1" x="256" y="386"/>
+        <path class="connector arrow" d="M137 55h53"/>
+        <path class="connector arrow" d="M256 126v1q0 10-10 10H50q-12 0-12 12v73q0 12 12 12h5"/>
+        <path class="connector arrow" d="M285 234h5q12 0 12 12v67q0 11-12 11H93q-11 0-11 11v3"/>
+        <path class="connector arrow" d="M137 386h53"/>
+      </svg>
+    </figure>
+  </section>
+
+  <section id="results">
+    <div class="summary">
+      <div class="summary-title">
+        <h2>Timed locomotion successes</h2>
+        <span>Batches 1+2 &nbsp;·&nbsp; 70 timed scenarios</span>
+      </div>
+      <div class="metrics">
+        <div class="metric">
+          <h3>TAMGen</h3>
+          <div class="score"><strong>47</strong>/70</div>
+          <div class="track" aria-hidden="true"><span style="width:calc(47 / 70 * 100%)"></span></div>
+        </div>
+        <div class="metric">
+          <h3>Min-jerk</h3>
+          <div class="score"><strong>14</strong>/70</div>
+          <div class="track" aria-hidden="true"><span style="width:calc(14 / 70 * 100%)"></span></div>
+        </div>
+        <div class="metric">
+          <h3>GR00T</h3>
+          <div class="score"><strong>7</strong>/70</div>
+          <div class="track" aria-hidden="true"><span style="width:calc(7 / 70 * 100%)"></span></div>
+        </div>
+        <div class="metric">
+          <h3>Linear</h3>
+          <div class="score"><strong>0</strong>/70</div>
+          <div class="track" aria-hidden="true"><span style="width:calc(0 / 70 * 100%)"></span></div>
+        </div>
+      </div>
+      <p class="takeaway">TAMGen's advantage holds where the robot must move fast and arrive on time at a precise place (47/70 vs 14/70 for min-jerk on our timed tasks; on the Arena punching bag it shows as a trend, not significant). With relaxed timing, or for sitting, the methods tie. The same holds with a weaker planner (Qwen3.5-27B) as long as its plans are feasible; with thinking off its plans are often infeasible and no middle layer can recover.</p>
+    </div>
+
+    <article id="batch-1">
+      <div class="meta"><span>Batch 1</span> 40 scenarios <i>·</i> gpt-6.2-sol</div>
+      <h2>Timed locomotion</h2>
+      <p>Success requires no fall, arriving within 0.5 m of the goal by the deadline and staying within 0.35 m of the goal 2 s later. The relay must pass stop A on time. The detour must avoid the table zone.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">Task</th>
+            <th scope="col">lin</th>
+            <th scope="col">mjerk</th>
+            <th scope="col">GR00T</th>
+            <th scope="col">TAMGen</th>
+          </tr></thead>
+          <tbody>
+            <tr><th scope="row">Timed dash</th><td>0/10</td><td>4/10</td><td>0/10</td><td>9/10</td></tr>
+            <tr><th scope="row">Detour around a table</th><td>0/10</td><td>0/10</td><td>0/10</td><td>3/10</td></tr>
+            <tr><th scope="row">Two-stop relay</th><td>0/10</td><td>2/10</td><td>2/10</td><td>6/10</td></tr>
+            <tr><th scope="row">Intercept a moving cart</th><td>0/10</td><td>4/10</td><td>0/10</td><td>8/10</td></tr>
+            <tr class="total"><th scope="row">Total</th><td>0/40</td><td>10/40</td><td>2/40</td><td>26/40</td></tr>
+            <tr><th scope="row">Loose-deadline control (10)</th><td>1/10</td><td>10/10</td><td>10/10</td><td>10/10</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="stats"><b>McNemar</b> · TAMGen vs mjerk 16 wins / 0 losses, p = 3.1e-5; vs lin 26–0, p = 3e-8; vs GR00T 25–1, p = 8e-7.</p>
+      <p>The loose-deadline control is a negative control. With plenty of time, interpolation and GR00T also succeed.</p>
+      <figure class="examples">
+        <video controls muted loop playsinline preload="metadata" width="1280" height="400" src="../assets/video/llm/timed-locomotion.mp4" poster="../assets/img/llm/timed-locomotion.webp" aria-label="Min-jerk + GRIT on the left and TAMGen + GRIT on the right"></video>
+        <figcaption><b>Selected examples</b> · dash_2, detour_1, relay_0, intercept_1.<br>Left: min-jerk + GRIT &nbsp;·&nbsp; Right: TAMGen + GRIT</figcaption>
+      </figure>
+    </article>
+
+    <article id="batch-2">
+      <div class="meta"><span>Batch 2</span> 30 scenarios <i>·</i> gpt-6.2-sol</div>
+      <h2>Three more timed locomotion tasks</h2>
+      <p>TAMGen had 0 falls. All 9 failures were late arrivals.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">Task</th>
+            <th scope="col">lin</th>
+            <th scope="col">mjerk</th>
+            <th scope="col">GR00T</th>
+            <th scope="col">TAMGen</th>
+          </tr></thead>
+          <tbody>
+            <tr><th scope="row">Shuttle run (to A and back)</th><td>0/10</td><td>1/10</td><td>2/10</td><td>9/10</td></tr>
+            <tr><th scope="row">Stop-and-go (hold 1 s at A, then B)</th><td>0/10</td><td>0/10</td><td>1/10</td><td>6/10</td></tr>
+            <tr><th scope="row">Chase a receding cart</th><td>0/10</td><td>3/10</td><td>2/10</td><td>6/10</td></tr>
+            <tr class="total"><th scope="row">Total</th><td>0/30</td><td>4/30</td><td>5/30</td><td>21/30</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="stats"><b>McNemar</b> · TAMGen vs mjerk 18–1, p = 7.6e-5; vs lin 21–0, p = 9.5e-7; vs GR00T 18–2, p = 4e-4.</p>
+      <p>A fourth candidate task, slalom through three gates, requires lateral direction changes. It was dropped after development because TAMGen only reached 2/8 there.</p>
+      <figure class="examples">
+        <video controls muted loop playsinline preload="metadata" width="1280" height="400" src="../assets/video/llm/more-timed-tasks.mp4" poster="../assets/img/llm/more-timed-tasks.webp" aria-label="Min-jerk + GRIT on the left and TAMGen + GRIT on the right"></video>
+        <figcaption><b>Selected examples</b> · shuttle_0, stopgo_0, chase_4.<br>Left: min-jerk + GRIT &nbsp;·&nbsp; Right: TAMGen + GRIT</figcaption>
+      </figure>
+    </article>
+
+    <article id="batch-3">
+      <div class="meta"><span>Batch 3</span> 40 scenarios <i>·</i> gpt-6.2-sol</div>
+      <h2>HumanoidArena tasks ported to MuJoCo + GRIT</h2>
+      <p>This is <strong>not an official HumanoidArena score</strong>. The G1 model has no dexterous hands, boxes approximate the sofa, the simulator is MuJoCo instead of Isaac, and GR00T is excluded. All three arms receive identical whole-body targets (stand / sit / strike IK pose).</p>
+      <div class="table-wrap">
+        <table class="arena">
+          <thead><tr>
+            <th scope="col">Group</th>
+            <th scope="col">Task</th>
+            <th scope="col">lin</th>
+            <th scope="col">mjerk</th>
+            <th scope="col">TAMGen</th>
+          </tr></thead>
+          <tbody>
+            <tr><td>Timed (primary test)</td><th scope="row">Punching bag, deadline 5.4–7.5 s</th><td>0/10</td><td>4/10</td><td>7/10</td></tr>
+            <tr><td>Timed (primary test)</td><th scope="row">Sit on sofa, deadline 6.5 s</th><td>9/10</td><td>9/10</td><td>10/10</td></tr>
+            <tr class="total"><th scope="row" colspan="2">Timed total</th><td>9/20</td><td>13/20</td><td>17/20</td></tr>
+            <tr><td>Original 20 s</td><th scope="row">Punching bag</th><td>7/10</td><td>6/10</td><td>7/10</td></tr>
+            <tr><td>Original 20 s</td><th scope="row">Sit on sofa</th><td>9/10</td><td>10/10</td><td>10/10</td></tr>
+            <tr class="total"><th scope="row" colspan="2">Original total</th><td>16/20</td><td>16/20</td><td>17/20</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="stats"><b>McNemar</b> · Primary test (timed, 20): TAMGen vs mjerk 5–1, <strong>p = 0.22, not significant</strong>; vs lin 8–0, p = 0.008.</p>
+      <p>Under the original 20 s rules, the result is essentially a tie (3–2 against each interpolation).</p>
+      <figure class="examples">
+        <video controls muted loop playsinline preload="metadata" width="1280" height="400" src="../assets/video/llm/arena-port.mp4" poster="../assets/img/llm/arena-port.webp" aria-label="Min-jerk + GRIT on the left and TAMGen + GRIT on the right"></video>
+        <figcaption><b>Selected examples</b> · tboxing_0, tboxing_3 (timed punching bag), tsofa_0 (timed sofa), sofa_2 (original sofa: both sit; min-jerk then tips back past the fall threshold, see secondary metric).<br>Left: min-jerk + GRIT &nbsp;·&nbsp; Right: TAMGen + GRIT</figcaption>
+      </figure>
+      <h3>Punching bag and sitting</h3>
+      <p>The arm IK is accurate (0.1 cm), but an interpolated reference contains no steps. When the robot ends 15–20 cm short, GRIT does not add the missing step, so the hand stays about 20 cm from the target. TAMGen generates real footsteps and closes the gap.</p>
+      <p>Sitting does not separate the methods. Interpolating straight to the demonstrated sitting pose also lets GRIT sit down.</p>
+      <details>
+        <summary>Port details and secondary metric</summary>
+        <p>The port uses the HumanoidArena start poses, target randomisation (punching-bag target on a 0.8 m circle, height 1.0–1.6 m), hit test (hand/wrist within 0.18 m of the target), sit test, fall test and 20 s limit. Room geometry comes from the Arena scene files. The sitting pose is the mean of the last frame of 3 official sit-on-sofa demonstrations.</p>
+        <p>The timed-deadline rule (0.6 × scripted plan duration + 0.5 s) was chosen on development seeds.</p>
+        <p>The secondary metric requires no fall within 2 s after success and still being seated for the sofa task. Across all 40 scenarios, TAMGen scored 30, mjerk 22 and lin 23. TAMGen vs mjerk was 13–5, p = 0.10.</p>
+        <p>The largest gap was on the original-rules sofa task, 8/10 vs 3/10 (5–0, p = 0.06). The planner put the pelvis deep in the seat, the robot leaned against the backrest beyond 60° tilt and the Arena rule counted it as a fall.</p>
+      </details>
+    </article>
+  </section>
+
+  <section id="qwen">
+    <h2>Weak planner: Qwen3.5-27B (two runs)</h2>
+    <p>Both runs used the same scenarios, seeds, prompts, schema, retry rule, middle layers and success tests as gpt-6.2-sol. Qwen3.5-27B ran in bf16 with vLLM on one H200, at temperature 0 with a JSON-schema-constrained answer. Re-scoring gpt-6.2-sol in the same pipeline reproduced its earlier results exactly.</p>
+
+    <h3>Run A — thinking off</h3>
+    <p>Run A went first, with a frozen protocol and primary tests per batch, as for GPT. It produced 119/120 valid plans with 11 resends. One batch-1 scenario never got a valid plan and counts as a failure for every arm.</p>
+
+    <h3>Run B — thinking on <span class="run-note">Added after seeing run A</span></h3>
+    <p>The protocol and primary test were frozen before any run-B plan was requested. The thinking budget was 8192 tokens, after which the server forces an answer. Run B produced 120/120 valid plans with 2 resends. In run B, 102 of 122 planner calls used the full thinking budget. A larger budget was not tested.</p>
+
+    <h3 id="qwen-pooled">Pooled 90 timed scenarios</h3>
+    <p>Run B’s primary test pooled all 90 timed scenarios (batch 1: 40, batch 2: 30, batch 3 timed: 20) for TAMGen vs mjerk and TAMGen vs lin, using the two-sided paired exact McNemar test.</p>
+    <div class="table-wrap">
+      <table class="pooled" aria-labelledby="qwen-pooled">
+        <thead><tr><th scope="col">Planner</th><th scope="col">lin</th><th scope="col">mjerk</th><th scope="col" class="tamgen">TAMGen</th><th scope="col">TAMGen vs mjerk</th><th scope="col">TAMGen vs lin</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">Qwen3.5-27B, thinking on (run B) <small><strong>Pre-specified primary test</strong></small></th>
+            <td data-label="lin">9/90</td><td data-label="mjerk">27/90</td><td class="tamgen" data-label="TAMGen">51/90</td><td data-label="TAMGen vs mjerk">29–5, p = 4e-5</td><td data-label="TAMGen vs lin">43–1, p = 5e-12</td>
+          </tr>
+          <tr>
+            <th scope="row">Qwen3.5-27B, thinking off (run A) <small>Post hoc</small></th>
+            <td data-label="lin">1/90</td><td data-label="mjerk">4/90</td><td class="tamgen" data-label="TAMGen">9/90</td><td data-label="TAMGen vs mjerk">7–2, p = 0.18</td><td data-label="TAMGen vs lin">9–1, p = 0.02</td>
+          </tr>
+          <tr>
+            <th scope="row">gpt-6.2-sol <small>Post hoc</small></th>
+            <td data-label="lin">9/90</td><td data-label="mjerk">27/90</td><td class="tamgen" data-label="TAMGen">64/90</td><td data-label="TAMGen vs mjerk">39–2, p = 8e-10</td><td data-label="TAMGen vs lin">55–0, p = 6e-17</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="qwen-batch-1">Batch 1 with Qwen (40 timed + 10 loose)</h3>
+    <div class="table-wrap">
+      <table class="runs" aria-labelledby="qwen-batch-1">
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2">Task</th>
+            <th scope="colgroup" colspan="4">Run A — thinking off</th>
+            <th scope="colgroup" colspan="4">Run B — thinking on</th>
+          </tr>
+          <tr>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col">GR00T</th><th scope="col" class="tamgen">TAMGen</th>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col">GR00T</th><th scope="col" class="tamgen">TAMGen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Timed dash</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">2/10</td>
+            <td>0/10</td><td>2/10</td><td>1/10</td><td class="tamgen">6/10</td></tr>
+          <tr><th scope="row">Detour around a table</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>0/10</td><td>0/10</td><td>1/10</td><td class="tamgen">1/10</td></tr>
+          <tr><th scope="row">Two-stop relay</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">1/10</td>
+            <td>0/10</td><td>2/10</td><td>4/10</td><td class="tamgen">7/10</td></tr>
+          <tr><th scope="row">Intercept a moving cart</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>0/10</td><td>1/10</td><td>7/10</td><td class="tamgen">7/10</td></tr>
+          <tr class="total"><th scope="row">Total</th>
+            <td>0/40</td><td>0/40</td><td>0/40</td><td class="tamgen">3/40</td>
+            <td>0/40</td><td>5/40</td><td>13/40</td><td class="tamgen">21/40</td></tr>
+          <tr><th scope="row">Loose-deadline control</th>
+            <td>0/10</td><td>7/10</td><td>10/10</td><td class="tamgen">10/10</td>
+            <td>0/10</td><td>10/10</td><td>10/10</td><td class="tamgen">10/10</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="stats"><b>McNemar · Run A</b> TAMGen vs mjerk 3–0, p = 0.25.</p>
+    <p class="stats"><b>McNemar · Run B</b> TAMGen vs mjerk 16–0, p = 3.1e-5; vs lin 21–0, p = 9.5e-7; vs GR00T 11–3, p = 0.057 (not significant; GR00T matched TAMGen on the cart intercept).</p>
+
+    <h3 id="qwen-batch-2">Batch 2 with Qwen (30)</h3>
+    <div class="table-wrap">
+      <table class="runs" aria-labelledby="qwen-batch-2">
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2">Task</th>
+            <th scope="colgroup" colspan="4">Run A — thinking off</th>
+            <th scope="colgroup" colspan="4">Run B — thinking on</th>
+          </tr>
+          <tr>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col">GR00T</th><th scope="col" class="tamgen">TAMGen</th>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col">GR00T</th><th scope="col" class="tamgen">TAMGen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Shuttle run</th>
+            <td>0/10</td><td>1/10</td><td>0/10</td><td class="tamgen">3/10</td>
+            <td>0/10</td><td>5/10</td><td>1/10</td><td class="tamgen">6/10</td></tr>
+          <tr><th scope="row">Stop-and-go</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>0/10</td><td>2/10</td><td>3/10</td><td class="tamgen">5/10</td></tr>
+          <tr><th scope="row">Chase a receding cart</th>
+            <td>0/10</td><td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>0/10</td><td>3/10</td><td>0/10</td><td class="tamgen">6/10</td></tr>
+          <tr class="total"><th scope="row">Total</th>
+            <td>0/30</td><td>1/30</td><td>0/30</td><td class="tamgen">3/30</td>
+            <td>0/30</td><td>10/30</td><td>4/30</td><td class="tamgen">17/30</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="stats"><b>McNemar · Run A</b> TAMGen vs mjerk 3–1, p = 0.62.</p>
+    <p class="stats"><b>McNemar · Run B</b> TAMGen vs mjerk 10–3, p = 0.092 (not significant on its own); vs lin 17–0, p = 1.5e-5; vs GR00T 14–1, p = 0.001.</p>
+    <p>Batches 1–2, run B: TAMGen 0 falls; mjerk 24 falls.</p>
+
+    <h3 id="qwen-batch-3">Batch 3 with Qwen (Arena port, 40)</h3>
+    <div class="table-wrap">
+      <table class="runs arena-runs" aria-labelledby="qwen-batch-3">
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2">Group</th><th scope="col" rowspan="2">Task</th>
+            <th scope="colgroup" colspan="3">Run A — thinking off</th>
+            <th scope="colgroup" colspan="3">Run B — thinking on</th>
+          </tr>
+          <tr>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col" class="tamgen">TAMGen</th>
+            <th scope="col">lin</th><th scope="col">mjerk</th><th scope="col" class="tamgen">TAMGen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="group">Timed</td><th scope="row">Punching bag</th>
+            <td>1/10</td><td>3/10</td><td class="tamgen">3/10</td>
+            <td>1/10</td><td>3/10</td><td class="tamgen">3/10</td></tr>
+          <tr><td class="group">Timed</td><th scope="row">Sit on sofa</th>
+            <td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>8/10</td><td>9/10</td><td class="tamgen">10/10</td></tr>
+          <tr class="total"><th scope="row" colspan="2">Timed total</th>
+            <td>1/20</td><td>3/20</td><td class="tamgen">3/20</td>
+            <td>9/20</td><td>12/20</td><td class="tamgen">13/20</td></tr>
+          <tr><td class="group">Original 20 s</td><th scope="row">Punching bag</th>
+            <td>5/10</td><td>6/10</td><td class="tamgen">4/10</td>
+            <td>7/10</td><td>7/10</td><td class="tamgen">7/10</td></tr>
+          <tr><td class="group">Original 20 s</td><th scope="row">Sit on sofa</th>
+            <td>0/10</td><td>0/10</td><td class="tamgen">0/10</td>
+            <td>5/10</td><td>6/10</td><td class="tamgen">6/10</td></tr>
+          <tr class="total"><th scope="row" colspan="2">Original total</th>
+            <td>5/20</td><td>6/20</td><td class="tamgen">4/20</td>
+            <td>12/20</td><td>13/20</td><td class="tamgen">13/20</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="stats"><b>McNemar · Run A timed</b> TAMGen vs mjerk 1–1, p = 1.</p>
+    <p class="stats"><b>McNemar · Run B timed</b> TAMGen vs mjerk 3–2, p = 1; vs lin 5–1, p = 0.22.</p>
+    <p>No difference between methods on batch 3 with Qwen. Run B, original sofa: TAMGen fell 4 times and stayed seated 3 times, slightly worse than interpolation (4 each).</p>
+
+    <h3>What went wrong with thinking off (run A plans)</h3>
+    <ul>
+      <li>It adds a "stand still until t = 0.5 s" keyframe and schedules arrival exactly at the deadline; gpt-6.2-sol schedules about 0.15 s early and starts moving at once.</li>
+      <li>Cart chase: it aims at the cart's starting position instead of where the cart will be.</li>
+      <li>Stop-and-go: it schedules arrival at A after the required hold has already started.</li>
+      <li>Sofa: it keeps yaw 0° and never turns its back to the sofa, so every arm fails (mostly falls).</li>
+      <li>Punching bag behind the robot: it walks backwards about 3 m at yaw 0°.</li>
+    </ul>
+    <p>With thinking on, the timed sofa went from 0/10 to 8–10/10 for every arm, i.e. the plans became feasible.</p>
+
+    <h3>Qwen conclusion</h3>
+    <p>When the plan itself is feasible in timing and orientation (here: Qwen with thinking on), TAMGen's advantage over interpolation is about as clear as with gpt-6.2-sol, and the pre-specified pooled test is significant. With thinking off, Qwen's plans are often infeasible, every middle layer fails, and the gap is not significant. As with GPT, the gain comes from the fast, timed locomotion tasks (batches 1–2), not from the Arena tasks.</p>
+  </section>
+
+  <section id="protocol">
+    <h2>Protocol</h2>
+    <p>Test protocols and SHA-256 hashes of all code were frozen before any test plan was requested. Hashes were re-verified before evaluation. Test scenarios (seeds 0–9) were never seen during development (dev seeds 900+). Each comparison uses a paired exact McNemar test.</p>
+    <p>The planner, gpt-6.2-sol (reasoning medium), writes timed whole-body keyframes with pelvis x, y and yaw at time t. Arena tasks also include a body pose and an optional hand strike. The prompt never mentions the middle layer.</p>
+    <ul>
+      <li><strong>lin</strong> — Linear interpolation + GRIT</li>
+      <li><strong>mjerk</strong> — Min-jerk interpolation + GRIT</li>
+      <li><strong>GR00T</strong> — Straight path + GR00T decoupled WBC, speed cap 1.7 m/s (batches 1–2 only)</li>
+      <li><strong>TAMGen</strong> — TAMGen + GRIT (Root Flow + Pose Flow, K=8 candidates, MCE picks one)</li>
+    </ul>
+    <p>GRIT is a frozen whole-body tracker. All arms re-generate every 0.5 s from the measured robot state. Each plan is run once per arm in MuJoCo simulation on a Unitree G1, using CPU.</p>
+  </section>
+
+  <section id="limitations">
+    <h2>Limitations</h2>
+    <ul>
+        <li>Tasks were deliberately chosen in the regime where TAMGen was expected to help; this does not show TAMGen is better in general.</li>
+        <li>Batches 1–2 are self-built scenarios, not an official benchmark; table and cart are geometric checks without physical contact; the planner sees ground-truth simulator state; one plan per scenario, no replanning by the LLM.</li>
+        <li>GR00T's outer position loop is our simple feedback controller; a tuned one may do better.</li>
+        <li>Each plan is executed once per arm.</li>
+        <li>All videos are selected examples. Batches 1–2: the first scenario of each task where TAMGen succeeded and min-jerk failed. Batch 3: picked by hand (tboxing_0 and tboxing_3: TAMGen hits, min-jerk misses; tsofa_0: TAMGen seated in time, min-jerk late; sofa_2: both sit, then min-jerk tips back past the Arena fall threshold).</li>
+        <li>Simulation pauses while TAMGen generates (CPU); real-time performance is not tested. No real robot.</li>
+        <li>The Qwen thinking-on run was added after seeing the thinking-off results. Both Qwen runs are reported.</li>
+        <li>Batch 3 is a port, not an official HumanoidArena result; the 10 sofa scenarios share one scene (the original task has no randomisation).</li>
+    </ul>
+  </section>
+</main>
+<script>
+  const root = document.documentElement;
+  const menu = document.querySelector('#menu');
+  const links = [...document.querySelectorAll('nav a')];
+  const sections = links.map(link => document.querySelector(link.hash));
+  document.querySelector('#theme').onclick = () => {
+    systemTheme.removeEventListener('change', followSystemTheme);
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  };
+  function setMenu(open) {
+    menu.setAttribute('aria-expanded', open);
+    document.querySelector('nav').classList.toggle('open', open);
+  }
+  menu.onclick = () => setMenu(menu.getAttribute('aria-expanded') !== 'true');
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target)) setMenu(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setMenu(false);
+  });
+  function highlightSection() {
+    const atEnd = Math.ceil(scrollY + innerHeight) >= root.scrollHeight;
+    const current = atEnd ? sections.length - 1 : sections.reduce((index, section, i) =>
+      section.getBoundingClientRect().top <= 110 ? i : index, 0);
+    links.forEach((link, i) => {
+      if (i === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  addEventListener('scroll', highlightSection, {passive: true});
+  addEventListener('resize', highlightSection);
+  highlightSection();
+  const visibility = new IntersectionObserver(entries=>entries.forEach(e=>{if(!e.isIntersecting)e.target.pause()}));
+  document.querySelectorAll('video').forEach(v=>visibility.observe(v));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('video').forEach(v=>v.pause())});
+</script>
+</body>
+</html>
